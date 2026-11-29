@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.1.0-beta.24-preview.8"
+  #define AppVersion "1.0.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\artifacts\publish"
@@ -38,8 +38,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 UninstallDisplayIcon={app}\{#AppExeName}
-VersionInfoVersion=0.1.0.24
-VersionInfoProductVersion=0.1.0.24
+VersionInfoVersion=1.0.0.0
+VersionInfoProductVersion=1.0.0.0
 VersionInfoDescription=Folder Theme Studio online installer
 
 [Languages]
@@ -81,6 +81,7 @@ Name: "{group}\Folder Theme Studio"; Filename: "{app}\{#AppExeName}"
 Name: "{autodesktop}\Folder Theme Studio"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [InstallDelete]
+Type: files; Name: "{group}\Folder Theme 工作区.lnk"
 Type: files; Name: "{group}\恢复桌面图标.lnk"
 
 [Run]
@@ -168,6 +169,19 @@ end;
 function CanLaunchApplication: Boolean;
 begin
   Result := (not RuntimeRestartRequired) and HasDesktopRuntime8;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+  begin
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Directory\shell\FolderTheme.Open');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Directory\shell\FolderTheme.Create');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Directory\shell\FolderTheme.Refresh');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Directory\Background\shell\FolderTheme.Open');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Directory\Background\shell\FolderTheme.Create');
+    RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Directory\Background\shell\FolderTheme.Refresh');
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

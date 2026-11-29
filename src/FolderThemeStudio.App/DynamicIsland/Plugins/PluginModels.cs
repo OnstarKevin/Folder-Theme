@@ -27,17 +27,24 @@ public sealed record IslandPluginManifest
    throw new InvalidDataException("包含未知或尚不支持的权限；此版本不开放网络。");
   if (NetworkAllowlist is null || NetworkAllowlist.Length!=0) throw new InvalidDataException("此版本不开放网络。");
   if (Settings is null) throw new InvalidDataException("设置定义不能为 null。");
-  if (Settings.Length > 0 && required.CompareTo((24,6)) < 0) throw new InvalidDataException("带设置的插件要求至少 beta.24-preview.6。");
-  if (Settings.Any(s => s?.Type == "time") && required.CompareTo((24,8)) < 0) throw new InvalidDataException("时间设置要求至少 beta.24-preview.8。");
+  if (Settings.Length > 0 && required.CompareTo((0,1,0,24,6)) < 0) throw new InvalidDataException("带设置的插件要求至少 beta.24-preview.6。");
+  if (Settings.Any(s => s?.Type == "time") && required.CompareTo((0,1,0,24,8)) < 0) throw new InvalidDataException("时间设置要求至少 beta.24-preview.8。");
   _ = new PluginSettingsSchema(Settings);
  }
- private static bool TryVersion(string value,out (int Beta,int Preview) version)
+ private static bool TryVersion(string value,out (int Major,int Minor,int Patch,int Beta,int Preview) version)
  {
+  if (Regex.IsMatch(value, @"^\d+\.\d+\.\d+$") && System.Version.TryParse(value, out var stable))
+  {
+   version=(stable.Major,stable.Minor,stable.Build,int.MaxValue,int.MaxValue);
+   return true;
+  }
   version=default; var match=Regex.Match(value,@"^0\.1\.0-beta\.(\d+)(?:-preview\.(\d+))?$");
   if(!match.Success || !int.TryParse(match.Groups[1].Value,out var beta))return false;
   var preview=int.MaxValue;
   if(match.Groups[2].Success && !int.TryParse(match.Groups[2].Value,out preview))return false;
-  version=(beta,preview);return true;
+  version=(0,1,0,beta,preview);
+  // Only preview API revisions that actually shipped are known to this host.
+  return beta < 24 || (beta == 24 && preview <= 8);
  }
 }
 public sealed record IslandPluginContent(string Text, string Icon="", string Details="", int TtlMs=10000);

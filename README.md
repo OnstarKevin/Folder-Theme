@@ -1,13 +1,13 @@
 # 文件夹主题工坊 / Folder Theme Studio
 
-当前源码：**0.1.0-beta.24-preview.8 时间示例与精选图标试用**。增加专注/休息/每日HH:mm提醒，AI前置提示词先询问需求，图标设计页内置五款精选图片。原生注入尚未实现。详见[试用说明](docs/releases/v0.1.0-beta.24-preview.8.md)。
+当前正式版 **1.0.0**。从图标设计页预览、应用图标和生成本地智能封面。详见 [正式版说明](docs/releases/v1.0.0.md)。
 
 <p align="center">
   <img src="assets/brand/raster/folder-theme-studio-256.png" width="160" alt="Folder Theme Studio logo">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.1.0--beta.23-1769e0" alt="Version v0.1.0-beta.23">
+  <img src="https://img.shields.io/badge/version-v1.0.0-1769e0" alt="Version v1.0.0">
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078d4" alt="Windows 10/11 x64">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-5c6bc0" alt="Apache-2.0 license"></a>
 </p>

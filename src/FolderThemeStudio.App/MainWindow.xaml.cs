@@ -13,6 +13,7 @@ using FolderThemeStudio.App.Services;
 using FolderThemeStudio.App.Settings;
 using FolderThemeStudio.App.ViewModels;
 using FolderThemeStudio.Core.Rendering;
+using FolderThemeStudio.Core.Covers;
 using FolderThemeStudio.Core.Themes;
 using Image = System.Windows.Controls.Image;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
@@ -22,6 +23,9 @@ namespace FolderThemeStudio.App;
 
 public partial class MainWindow : RoundedWindow
 {
+    private readonly FolderCoverCache coverCache = new();
+    private CancellationTokenSource? coverRequest;
+    private string? coverFolder;
     private const double StackedLayoutWidth = 900;
     private readonly MainViewModel viewModel;
     private readonly IAppSettingsStore settingsStore;
@@ -99,6 +103,7 @@ public partial class MainWindow : RoundedWindow
         Closing += Window_Closing;
         Closed += (_, _) =>
         {
+            ClearCoverPreview();
             settingsWorkspace?.Release();
             this.folderHoverMonitor.Dispose();
             this.islandController?.Dispose();
@@ -109,18 +114,6 @@ public partial class MainWindow : RoundedWindow
 
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e) =>
         UpdateResponsiveLayout(e.NewSize.Width);
-
-    private void MainScroll_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
-    {
-        for (var element = e.OriginalSource as DependencyObject; element is not null && !ReferenceEquals(element, MainScrollViewer);
-             element = VisualTreeHelper.GetParent(element))
-        {
-            if (element is ScrollViewer) return;
-        }
-        MainScrollViewer.ScrollToVerticalOffset(MainWindowWheelPolicy.NextOffset(
-            MainScrollViewer.VerticalOffset, e.Delta, SystemParameters.WheelScrollLines, 16));
-        e.Handled = true;
-    }
 
     public async Task ShowFirstRunTutorialAsync()
     {
@@ -156,21 +149,77 @@ public partial class MainWindow : RoundedWindow
     }
 
 
+    private async void ChooseCover_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new Microsoft.Win32.OpenFolderDialog { Title = (string)FindResource("Cover.Choose") };
+        if (picker.ShowDialog(this) == true) await ShowCoverAsync(picker.FolderName);
+    }
+
+    private async void RefreshCover_Click(object sender, RoutedEventArgs e)
+    {
+        if (coverFolder is { } folder) await ShowCoverAsync(folder, refresh: true);
+    }
+
+    private void ClearCoverPreview()
+    {
+        coverRequest?.Cancel();
+        coverRequest = null;
+        coverFolder = null;
+        SmartCoverImage.Source = null;
+        RefreshCoverButton.IsEnabled = false;
+        SmartCoverStatus.SetResourceReference(TextBlock.TextProperty, "Cover.Empty");
+    }
+
+    private async Task ShowCoverAsync(string folder, bool refresh = false)
+    {
+        ClearCoverPreview();
+        coverFolder = folder;
+        using var request = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+        coverRequest = request;
+        var token = request.Token;
+        SmartCoverStatus.SetResourceReference(TextBlock.TextProperty, "Cover.Loading");
+        try
+        {
+            var result = await coverCache.LoadAsync(folder, refresh, token).WaitAsync(token);
+            if (coverRequest != request) return;
+            SmartCoverImage.Source = result.Image;
+            SmartCoverStatus.Text = string.Format(
+                (string)FindResource(result.CacheHit ? "Cover.Cached" : "Cover.Built"),
+                System.IO.Path.GetFileName(folder), TryFindResource("Cover.Type." + result.FolderType) ?? result.FolderType);
+        }
+        catch (OperationCanceledException)
+        {
+            if (coverRequest == request) SmartCoverStatus.SetResourceReference(TextBlock.TextProperty, "Cover.Timeout");
+        }
+        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or
+                                           ArgumentException or NotSupportedException or System.IO.FileFormatException)
+        {
+            if (coverRequest == request) SmartCoverStatus.SetResourceReference(TextBlock.TextProperty, "Cover.Unavailable");
+        }
+        finally
+        {
+            if (coverRequest == request)
+            {
+                coverRequest = null;
+                RefreshCoverButton.IsEnabled = true;
+            }
+        }
+    }
+
     private void Home_Click(object sender, RoutedEventArgs e) => ShowSection(HomePanel, "Home.Nav", "Home.Subtitle");
     private void Designer_Click(object sender, RoutedEventArgs e) { if (currentSettings.ThemeEditingEnabled) ShowSection(EditorWorkspace, "Home.Design", "Studio.Subtitle"); }
     private void Recovery_Click(object sender, RoutedEventArgs e) => ShowSection(RecoveryPanel, "Home.Recovery", "Home.RecoveryBody");
+    private async void FeatureSwitches_Click(object sender, RoutedEventArgs e) => await NavigateSettingsAsync("features");
 
     private void ShowSection(FrameworkElement selected, string titleKey, string subtitleKey)
     {
         if (!ReferenceEquals(selected, SettingsPanel) && settingsWorkspace?.IsBusy == true) return;
+        if (!ReferenceEquals(selected, EditorWorkspace)) ClearCoverPreview();
         foreach (var section in new FrameworkElement[] { HomePanel, EditorWorkspace, RecoveryPanel, SettingsPanel })
             section.Visibility = ReferenceEquals(section, selected) ? Visibility.Visible : Visibility.Collapsed;
         PageTitle.SetResourceReference(TextBlock.TextProperty, titleKey);
         PageSubtitle.SetResourceReference(TextBlock.TextProperty, subtitleKey);
-        HomeNavButton.Background = ReferenceEquals(selected, HomePanel) ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(222, 234, 250)) : System.Windows.Media.Brushes.Transparent;
-        DesignNavButton.Background = ReferenceEquals(selected, EditorWorkspace) ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(222, 234, 250)) : System.Windows.Media.Brushes.Transparent;
-        RecoveryNavButton.Background = ReferenceEquals(selected, RecoveryPanel) ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(222, 234, 250)) : System.Windows.Media.Brushes.Transparent;
-        if (!ReferenceEquals(selected, SettingsPanel)) PluginsNavButton.Background = System.Windows.Media.Brushes.Transparent;
+        SmoothScroll.Cancel(MainScrollViewer);
         MainScrollViewer.ScrollToTop();
         if (SystemParameters.ClientAreaAnimation)
             selected.BeginAnimation(OpacityProperty, new DoubleAnimation(0.4, 1, TimeSpan.FromMilliseconds(140)) { FillBehavior = FillBehavior.Stop });
@@ -265,9 +314,9 @@ public partial class MainWindow : RoundedWindow
 
     private void UpdateFeatureEntrypoints()
     {
-        DesignNavButton.IsEnabled = HomeStartButton.IsEnabled = currentSettings.ThemeEditingEnabled;
+        HomeStartButton.IsEnabled = currentSettings.ThemeEditingEnabled;
         AutoStyleRulesButton.IsEnabled = currentSettings.AutomaticRulesEnabled;
-        DynamicIslandButton.IsEnabled = HomeIslandButton.IsEnabled = currentSettings.DynamicIslandEnabled;
+        DynamicIslandButton.IsEnabled = currentSettings.DynamicIslandEnabled;
         WorkspaceWallpaper.Visibility = WorkspaceReadabilityVeil.Visibility = currentSettings.ApplicationBackgroundEnabled ? Visibility.Visible : Visibility.Collapsed;
         UpdateWindowResources();
         if (!currentSettings.ThemeEditingEnabled && EditorWorkspace.Visibility == Visibility.Visible)
@@ -278,6 +327,7 @@ public partial class MainWindow : RoundedWindow
     {
         if (viewModel is null || currentSettings is null) return;
         var active = IsVisible && WindowState != WindowState.Minimized;
+        if (!active) ClearCoverPreview();
         viewModel.SetPreviewActivity(active);
         settingsWorkspace?.SetHostActivity(active);
         if (!active || !currentSettings.ApplicationBackgroundEnabled) { WorkspaceWallpaper.Background = null; return; }
@@ -306,9 +356,9 @@ public partial class MainWindow : RoundedWindow
             settingsWorkspace = new SettingsWorkspace(CreateGeneralSettingsView, islandController);
             settingsWorkspace.ModuleChanged += (_, selected) =>
             {
-                PluginsNavButton.Background = selected == "plugins" ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(222, 234, 250)) : System.Windows.Media.Brushes.Transparent;
                 if (selected == "plugins") { PageTitle.Text = "插件"; PageSubtitle.Text = "安装与管理你的扩展"; }
                 else { PageTitle.SetResourceReference(TextBlock.TextProperty, "Top.Settings"); PageSubtitle.SetResourceReference(TextBlock.TextProperty, "Settings.FeaturesHint"); }
+                SmoothScroll.Cancel(MainScrollViewer);
                 MainScrollViewer.ScrollToTop();
             };
             SettingsPanel.Content = settingsWorkspace;
@@ -402,12 +452,9 @@ public partial class MainWindow : RoundedWindow
 
     private void UpdateResponsiveLayout(double width)
     {
-        if (SidebarColumn is null || EditorColumn is null) return;
-        SidebarColumn.Width = new GridLength(width < 800 ? 156 : 196);
-        var stacked = width - SidebarColumn.Width.Value < StackedLayoutWidth;
-        HomeFeaturesGrid.Columns = width < 920 ? 1 : 2;
-        HomeHeroIcon.Visibility = width < 880 ? Visibility.Collapsed : Visibility.Visible;
-        ((Grid)HomeHeroIcon.Parent).ColumnDefinitions[1].Width = width < 880 ? new GridLength(0) : new GridLength(180);
+        if (EditorColumn is null) return;
+        var stacked = width < StackedLayoutWidth;
+        HomeFeaturesGrid.Columns = width >= 1060 ? 3 : width >= 720 ? 2 : 1;
         EditorColumn.Width = stacked ? new GridLength(1, GridUnitType.Star) : new GridLength(1.05, GridUnitType.Star);
         ApplicationColumn.Width = stacked ? new GridLength(0) : new GridLength(.95, GridUnitType.Star);
         TopRow.Height = GridLength.Auto;

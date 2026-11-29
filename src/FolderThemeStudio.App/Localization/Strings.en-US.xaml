@@ -232,4 +232,26 @@
     <sys:String x:Key="Settings.DynamicIsland">Desktop Dynamic Island</sys:String>
     <sys:String x:Key="Settings.IslandModules">Island modules: time, CPU, memory, clipboard, music, lyrics, notifications…</sys:String>
     <sys:String x:Key="Settings.ApplicationBackground">Main window background image</sys:String>
+    <sys:String x:Key="Home.Plugins">Plugins</sys:String>
+    <sys:String x:Key="Home.PluginsBody">Install DIY plugins and configure their own settings.</sys:String>
+    <sys:String x:Key="Home.FeatureSwitches">Feature switches</sys:String>
+    <sys:String x:Key="Home.FeatureSwitchesBody">Enable the features that fit your daily workflow.</sys:String>
+    <sys:String x:Key="Home.SettingsBody">Manage language, startup, appearance and performance.</sys:String>
+    <sys:String x:Key="Home.TutorialBody">Get started with folder design, the island and plugins.</sys:String>
+    <sys:String x:Key="Cover.Title">Smart cover</sys:String>
+    <sys:String x:Key="Cover.Hint">Generate a cover from the folder contents and cache it locally.</sys:String>
+    <sys:String x:Key="Cover.Empty">Choose a local folder to preview.</sys:String>
+    <sys:String x:Key="Cover.Choose">Choose folder</sys:String>
+    <sys:String x:Key="Cover.Refresh">Refresh cover</sys:String>
+    <sys:String x:Key="Cover.Loading">Loading cover…</sys:String>
+    <sys:String x:Key="Cover.Cached">{0} · {1} (cached)</sys:String>
+    <sys:String x:Key="Cover.Built">{0} · {1} (cover saved)</sys:String>
+    <sys:String x:Key="Cover.Timeout">Loading timed out. Try again.</sys:String>
+    <sys:String x:Key="Cover.Unavailable">Cover unavailable. Choose an accessible local folder.</sys:String>
+    <sys:String x:Key="Cover.Type.image">Images</sys:String>
+    <sys:String x:Key="Cover.Type.project">Project</sys:String>
+    <sys:String x:Key="Cover.Type.documents">Documents</sys:String>
+    <sys:String x:Key="Cover.Type.downloads">Downloads</sys:String>
+    <sys:String x:Key="Cover.Type.media">Media</sys:String>
+    <sys:String x:Key="Cover.Type.generic">General</sys:String>
 </ResourceDictionary>

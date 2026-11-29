@@ -9,28 +9,28 @@ namespace FolderThemeStudio.Core.Tests.Application;
 public sealed class ReleaseConfigurationTests
 {
     [Fact]
-    public void AppAssembly_IdentifiesBeta24AppearancePreview()
+    public void AppAssembly_IdentifiesStableRelease()
     {
         var version = FileVersionInfo.GetVersionInfo(typeof(FolderThemeStudio.App.App).Assembly.Location);
 
-        Assert.StartsWith("0.1.0-beta.24-preview.8", version.ProductVersion);
-        Assert.Equal("0.1.0.24", version.FileVersion);
+        Assert.StartsWith("1.0.0", version.ProductVersion);
+        Assert.Equal("1.0.0.0", version.FileVersion);
     }
 
     [Fact]
-    public void PackageScript_DefaultsToBeta24AppearancePreviewAndExcludesLocalArtifacts()
+    public void PackageScript_DefaultsToStableReleaseAndExcludesLocalArtifacts()
     {
         var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
         var script = File.ReadAllText(Path.Combine(root, "build", "Package-Release.ps1"));
         var sourceArchiveScript = File.ReadAllText(Path.Combine(root, "build", "New-SourceArchive.ps1"));
 
-        Assert.Contains("v0.1.0-beta.24-preview.8", script);
+        Assert.Contains("v1.0.0", script);
         Assert.Contains("desktop.ini", sourceArchiveScript, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("node_modules", sourceArchiveScript, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(".hyperframes", sourceArchiveScript, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("renders", sourceArchiveScript, StringComparison.OrdinalIgnoreCase);
         var installer = File.ReadAllText(Path.Combine(root, "build", "FolderThemeStudio.iss"));
-        Assert.Contains("0.1.0.24", installer);
+        Assert.Contains("1.0.0.0", installer);
         Assert.Contains("RegDeleteValue", installer);
         Assert.Contains("FolderThemeStudio", installer);
     }

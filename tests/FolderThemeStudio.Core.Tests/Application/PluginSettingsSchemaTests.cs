@@ -79,6 +79,8 @@ public sealed class PluginSettingsSchemaTests
             Assert.Throws<InvalidDataException>(() => manager.InspectPackage(Package("0.1.0-beta.23")));
             Assert.Throws<InvalidDataException>(() => manager.InspectPackage(Package("0.1.0-beta.24-preview.9")));
             Assert.Equal("test.version",manager.InspectPackage(Package("0.1.0-beta.24-preview.6")).Id);
+            Assert.Equal("test.version",manager.InspectPackage(Package("1.0.0")).Id);
+            Assert.Throws<InvalidDataException>(() => manager.InspectPackage(Package("1.0.1")));
         }
         finally { Directory.Delete(root,true); }
     }

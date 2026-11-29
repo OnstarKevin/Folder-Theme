@@ -232,4 +232,26 @@
     <sys:String x:Key="Settings.DynamicIsland">桌面灵动岛</sys:String>
     <sys:String x:Key="Settings.IslandModules">灵动岛子模块：时间、CPU、内存、剪贴板、音乐、歌词、通知…</sys:String>
     <sys:String x:Key="Settings.ApplicationBackground">主窗口背景图片</sys:String>
+    <sys:String x:Key="Home.Plugins">插件</sys:String>
+    <sys:String x:Key="Home.PluginsBody">安装与管理 DIY 插件，直接调整插件自己的设置。</sys:String>
+    <sys:String x:Key="Home.FeatureSwitches">功能开关</sys:String>
+    <sys:String x:Key="Home.FeatureSwitchesBody">按需启用功能，让软件符合自己的使用习惯。</sys:String>
+    <sys:String x:Key="Home.SettingsBody">语言、启动、外观与性能，在这里集中管理。</sys:String>
+    <sys:String x:Key="Home.TutorialBody">从第一次设计，到灵动岛与插件的日常使用。</sys:String>
+    <sys:String x:Key="Cover.Title">智能封面</sys:String>
+    <sys:String x:Key="Cover.Hint">按文件夹内容生成封面，并在本地缓存。</sys:String>
+    <sys:String x:Key="Cover.Empty">选择一个本地文件夹预览。</sys:String>
+    <sys:String x:Key="Cover.Choose">选择文件夹</sys:String>
+    <sys:String x:Key="Cover.Refresh">刷新封面</sys:String>
+    <sys:String x:Key="Cover.Loading">正在读取封面…</sys:String>
+    <sys:String x:Key="Cover.Cached">{0} · {1}（已使用缓存）</sys:String>
+    <sys:String x:Key="Cover.Built">{0} · {1}（封面已缓存）</sys:String>
+    <sys:String x:Key="Cover.Timeout">读取超时，请重试。</sys:String>
+    <sys:String x:Key="Cover.Unavailable">无法读取此文件夹的封面。请选择可访问的本地目录。</sys:String>
+    <sys:String x:Key="Cover.Type.image">图片</sys:String>
+    <sys:String x:Key="Cover.Type.project">项目</sys:String>
+    <sys:String x:Key="Cover.Type.documents">文档</sys:String>
+    <sys:String x:Key="Cover.Type.downloads">下载</sys:String>
+    <sys:String x:Key="Cover.Type.media">媒体</sys:String>
+    <sys:String x:Key="Cover.Type.generic">通用</sys:String>
 </ResourceDictionary>

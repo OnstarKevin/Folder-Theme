@@ -23,6 +23,7 @@ public partial class App : System.Windows.Application
     {
         // A plugin worker must never initialize WPF services, tray icons or desktop migration.
         if (DynamicIsland.Plugins.PluginWorker.RunIfRequested(e.Args)) { Shutdown(); return; }
+        if (e.Args.Any(a => a is "--workspace" or "--workspace-create" or "--workspace-refresh")) { Shutdown(); return; }
         var restoreDesktop = e.Args.Contains("--restore-desktop", StringComparer.OrdinalIgnoreCase);
         new DesktopRecovery().Restore(force: restoreDesktop);
         if (restoreDesktop) { Shutdown(); return; }
@@ -70,6 +71,7 @@ public partial class App : System.Windows.Application
             // Startup registration is optional; the main application remains usable.
         }
         trayIcon = new TrayIconService();
+
         islandController = new DynamicIslandController(new IslandSettingsStore(),
             () => mainWindow?.StartupEnabled ?? settings.StartWithWindows,
             enabled => mainWindow!.SetStartupEnabledAsync(enabled), ExitApplication);

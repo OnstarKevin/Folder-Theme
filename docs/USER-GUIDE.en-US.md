@@ -1,5 +1,13 @@
 # Folder Theme Studio User Guide
 
+## 1.0.0 quick start
+
+Install `FolderThemeStudio-v1.0.0-setup.exe`, then choose a feature card on Home. Select or import a folder icon in Icon Design and review the preview before applying it. In Smart Cover on the same page, choose a local folder to generate a cached cover. Select Refresh Cover to rebuild it.
+
+Home also links to folder notes, automatic styling, recovery, and Desktop Island. Scrolling inside an editor continues in the page when it reaches an edge. Plugins still use Island Plugin API v1. Version-specific sections below are historical.
+
+The same-version UI refinement keeps 0.1.0-beta.24-preview.8: Home uses three-column feature cards without a permanent sidebar. Scroll directly over plugin editors; nested editors hand off at their edges. Use the top Folder Studio / Home control to return.
+
 Preview8 adds a configurable focus/schedule example, HH:mm reminders, a two-stage AI prompt and five bundled folder icons in the icon studio.
 
 Previous build: `FolderThemeStudio-v0.1.0-beta.24-preview.7-setup.exe`. Open Plugins directly from the main sidebar; Settings uses large module cards and a back control. Plugin configuration remains available.
@@ -23,7 +31,7 @@ Install `FolderThemeStudio-v0.1.0-beta.24-preview.1-setup.exe`. Open the Island 
 
 1. Run `FolderThemeStudio-v0.1.0-beta.23-setup.exe`.
 2. Stay online if the installer needs to install the x64 .NET 8 Desktop Runtime.
-3. Home brings Desktop Island, Icon studio, Live folders, Automatic styles, and Backup & restore together. Tutorial and Settings are at the bottom of the sidebar.
+3. Home brings Desktop Island, Icon studio, Live folders, Automatic styles, and Backup & restore together. Tutorial and Settings are Home cards.
 
 ## Desktop Island (Beta 23)
 
@@ -68,10 +76,10 @@ The same card shows created/modified dates, direct content counts, and a size su
 - Global mode updates ordinary-folder icon mappings for the current user without scanning the whole drive.
 - Compatible mode processes only explicit roots. Existing customizations are merged safely; special, protected, or unwritable folders are still skipped.
 - Enable “Keep applying this style to new folders” to recursively monitor selected roots and style newly created folders automatically.
-- Open Automatic Rules from Home or the sidebar to add a name keyword and icon for a monitored root. Use the current editor style or import an image/ICO.
+- Open Automatic Rules from its Home card to add a name keyword and icon for a monitored root. Use the current editor style or import an image/ICO.
 - Matching is case-insensitive substring matching; rules nearer the top take priority. Unmatched folders keep that root's existing monitoring icon.
 - Rules recursively apply to folders created later under the selected root. Rename events keep the existing default-icon behavior; existing folders are not batch-rewritten.
-- Open Folder Hover Cards from Home or the sidebar to manage categories, notes, and accent colors. Apple-inspired color swatches are available here too.
+- Open Folder Hover Cards from its Home card to manage categories, notes, and accent colors. Apple-inspired color swatches are available here too.
 - Alt + right-click opens a compact note editor. The clicked folder is selected automatically. Ctrl + Enter saves and closes; Esc cancels. Category and color options are collapsed. Change the shortcut in Settings. This dedicated shortcut replaces the Windows context menu; ordinary right-clicks retain their native behavior.
 - The opacity setting applies to all note cards. Category data is stored for the current Windows user. If a folder moves, add its new path. Files, shortcuts, and virtual items do not show cards.
 - Closing the main window minimizes to the tray by default. The tray can pause/resume monitoring or exit completely. Monitoring resumes in the background after Windows sign-in; both behaviors can be disabled in Settings.

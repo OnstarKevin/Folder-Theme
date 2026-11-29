@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$')]
-    [string]$Version = 'v0.1.0-beta.24-preview.8',
+    [string]$Version = 'v1.0.0',
     [string]$DotNetPath = 'dotnet',
     [Parameter(Mandatory)]
     [string]$InnoCompilerPath,
@@ -87,7 +87,7 @@ try {
     @(
         "Folder Theme Studio $Version"
         ''
-        'This is an unsigned beta; test compatibility mode in a disposable folder first.'
+        'This is an unsigned build; test compatibility mode in a disposable folder first.'
         'The installer downloads Microsoft .NET 8 Desktop Runtime when it is missing.'
         'Read README.md and RELEASE-NOTES.md before launching Folder Theme Studio.'
     ) | Set-Content -LiteralPath (Join-Path $stagingPath 'START-HERE.txt') -Encoding UTF8
