@@ -28,6 +28,7 @@ public partial class FolderCategoryPopupWindow : Window, IFolderHoverCardPresent
     private ExplorerInfoTipSuppressor? infoTips;
     private nint handle;
     private int showRevision;
+    private CancellationTokenSource? pendingRead;
     private volatile bool shown;
     private bool dropInteractionEnabled;
     private string? currentFolderPath;
@@ -37,7 +38,7 @@ public partial class FolderCategoryPopupWindow : Window, IFolderHoverCardPresent
     {
         InitializeComponent();
         SourceInitialized += (_, _) => ApplyOverlayStyle();
-        Closed += (_, _) => infoTips?.Dispose();
+        Closed += (_, _) => { CancelRead(); infoTips?.Dispose(); };
     }
 
     public void Show(FolderCategoryEntry entry, Rect itemBounds)
@@ -53,12 +54,8 @@ public partial class FolderCategoryPopupWindow : Window, IFolderHoverCardPresent
             (System.Windows.Media.Color)ColorConverter.ConvertFromString(entry.GradientEndHex),
             new Point(0, 0), new Point(0, 1));
 
-        RecentFilesList.ItemsSource = null;
-        FolderInfoText.Text = string.Empty;
-        FolderInfoText.Visibility = Visibility.Collapsed;
-        EmptyHint.Visibility = Visibility.Collapsed;
-        DropTargetsPanel.Visibility = Visibility.Collapsed;
-        DropStatus.Text = string.Empty;
+        ClearContent();
+        DropHint.Visibility = dropInteractionEnabled ? Visibility.Visible : Visibility.Collapsed;
         if (!IsVisible) base.Show();
         shown = true;
         UpdateLayout();
@@ -71,7 +68,10 @@ public partial class FolderCategoryPopupWindow : Window, IFolderHoverCardPresent
         infoTips?.SetTarget(null);
         shown = false;
         showRevision++;
+        CancelRead();
         if (IsVisible) base.Hide();
+        currentFolderPath = null;
+        ClearContent();
         SetDropInteractionEnabled(false);
     }
 
@@ -109,33 +109,69 @@ public partial class FolderCategoryPopupWindow : Window, IFolderHoverCardPresent
             SwpNoSize | SwpNoMove | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
     }
 
+    private void ClearContent()
+    {
+        RecentFilesList.ItemsSource = null;
+        FolderInfoText.Text = DropStatus.Text = string.Empty;
+        DropStatus.ToolTip = null;
+        FolderInfoText.Visibility = RecentSection.Visibility = DropStatus.Visibility = Visibility.Collapsed;
+        DropTargetsPanel.Children.Clear();
+        DropTargetsPanel.Visibility = DropHint.Visibility = Visibility.Collapsed;
+    }
+
+    private void CancelRead()
+    {
+        pendingRead?.Cancel();
+        pendingRead = null;
+    }
+
     private async Task LoadContentAsync(string path, int revision)
     {
-        FolderLiveContent content;
-        try { content = await Task.Run(() => liveContent.Read(path)).ConfigureAwait(false); }
-        catch (Exception exception) when (exception is ArgumentException or System.IO.IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        CancelRead();
+        using var request = new CancellationTokenSource();
+        pendingRead = request;
+        var token = request.Token;
+        var dragging = dropInteractionEnabled;
+        try
         {
-            content = new FolderLiveContent([], [new FolderDropTarget("", path)]);
+            var content = await Task.Run(() => liveContent.Read(path, token, dragging), token);
+            if (token.IsCancellationRequested || !shown || revision != showRevision || Dispatcher.HasShutdownStarted) return;
+            ApplyContent(content, path);
+            UpdateLayout();
+            PositionNear(lastItemBounds);
         }
-        if (Dispatcher.HasShutdownStarted) return;
-        try { await Dispatcher.InvokeAsync(() =>
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally { if (ReferenceEquals(pendingRead, request)) pendingRead = null; }
+    }
+
+    private string Summary(FolderInfoSummary? info)
+    {
+        string Label(string key) => (string)FindResource("LiveFolder." + key);
+        string Format(string key, params object[] values) =>
+            string.Format(System.Globalization.CultureInfo.CurrentUICulture, Label(key), values);
+        if (info is null) return Label("Unavailable");
+        var (files, folders, bytes, partial) = info;
+        if (files + folders == 0) return Label(partial ? "InfoPartial" : "Empty");
+        var parts = new List<string>(4);
+        if (files > 0) parts.Add(Format(files == 1 ? "File" : "Files", files));
+        if (folders > 0) parts.Add(Format(folders == 1 ? "Folder" : "Folders", folders));
+        if (files > 0) parts.Add(FolderInfoSummary.FormatSize(bytes));
+        if (partial) parts.Add(Label("InfoPartial"));
+        return Format("Here", string.Join(" · ", parts));
+    }
+
+    internal void ApplyContent(FolderLiveContent content, string path)
+    {
+        FolderInfoText.Text = Summary(content.Info);
+        FolderInfoText.Visibility = Visibility.Visible;
+        RecentLabel.SetResourceReference(TextBlock.TextProperty,
+            content.Info?.ContentsPartial == true ? "LiveFolder.SampleRecent" : "LiveFolder.Recent");
+        RecentFilesList.ItemsSource = content.RecentFiles;
+        RecentSection.Visibility = !dropInteractionEnabled && content.RecentFiles.Count > 0
+            ? Visibility.Visible : Visibility.Collapsed;
+        DropTargetsPanel.Children.Clear();
+        if (dropInteractionEnabled)
         {
-            if (!shown || revision != showRevision || !string.Equals(currentFolderPath, path, StringComparison.OrdinalIgnoreCase)) return;
-            RecentFilesList.ItemsSource = content.RecentFiles;
-            if (content.Info is { } info)
-            {
-                var culture = System.Globalization.CultureInfo.CurrentUICulture;
-                var format = Convert.ToString(TryFindResource("LiveFolder.InfoFormat")) ?? "Created: {0}\nModified: {1}\nContents: {2} files · {3} folders\nSize: {4}";
-                var sizeText = FolderInfoSummary.FormatSize(info.SizeBytes);
-                if (info.SizePartial) sizeText += Convert.ToString(TryFindResource("LiveFolder.InfoPartial")) ?? " (partial)";
-                var prefix = info.ContentsPartial ? "≥ " : string.Empty;
-                FolderInfoText.Text = string.Format(culture, format,
-                    info.CreatedUtc.ToLocalTime().ToString("g", culture), info.ModifiedUtc.ToLocalTime().ToString("g", culture),
-                    prefix + info.FileCount, prefix + info.FolderCount, sizeText);
-                FolderInfoText.Visibility = Visibility.Visible;
-            }
-            EmptyHint.Visibility = content.RecentFiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            DropTargetsPanel.Children.Clear();
             foreach (var target in content.DropTargets)
             {
                 var label = string.Equals(target.Path, path, StringComparison.OrdinalIgnoreCase)
@@ -149,16 +185,13 @@ public partial class FolderCategoryPopupWindow : Window, IFolderHoverCardPresent
                     Padding = new Thickness(8, 6, 8, 6),
                     CornerRadius = new CornerRadius(6),
                     Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(238, 244, 253)),
-                    Child = new TextBlock { Text = label, Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(23, 32, 51)) }
+                    Child = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(23, 32, 51)) }
                 };
                 row.DragOver += DropTarget_DragOver;
                 row.Drop += DropTarget_Drop;
                 DropTargetsPanel.Children.Add(row);
             }
-            UpdateLayout();
-            PositionNear(lastItemBounds);
-        }); }
-        catch (TaskCanceledException) { }
+        }
     }
 
     private void Card_DragEnter(object sender, DragEventArgs e)
@@ -195,6 +228,7 @@ public partial class FolderCategoryPopupWindow : Window, IFolderHoverCardPresent
         if (!shown || revision != showRevision) return;
         var format = Convert.ToString(TryFindResource("LiveFolder.MoveResult")) ?? "Moved {0} file(s); {1} failed";
         DropStatus.Text = string.Format(System.Globalization.CultureInfo.CurrentCulture, format, result.MovedCount, result.Errors.Count);
+        DropStatus.Visibility = Visibility.Visible;
         DropStatus.ToolTip = result.Errors.Count == 0 ? null : string.Join(Environment.NewLine, result.Errors);
         await LoadContentAsync(root, revision);
     }

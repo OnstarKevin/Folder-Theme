@@ -29,7 +29,9 @@ public sealed class ExplorerInfoTipSuppressor : IDisposable
 
     public void SetTarget(ExplorerHoverTarget? next)
     {
-        if (disposed) return;
+        // WatchShown handles subsequent tips. Avoid enumerating Windows
+        // tooltip windows on every poll while the pointer stays on one item.
+        if (disposed || Equals(target, next)) return;
         target = next;
         if (next is null || next.RootWindowHandle == nint.Zero) return;
         foreach (var tip in platform.FindInfoTips(next.RootWindowHandle)) TryDismiss(tip);

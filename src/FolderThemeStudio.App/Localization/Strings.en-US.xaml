@@ -179,12 +179,18 @@
     <sys:String x:Key="Desktop.Projects">Projects</sys:String>
     <sys:String x:Key="Desktop.Photos">Photos</sys:String>
     <sys:String x:Key="Desktop.Notes">Notes</sys:String>
-    <sys:String x:Key="LiveFolder.Recent">Recent files</sys:String>
-    <sys:String x:Key="LiveFolder.Empty">No regular files here yet</sys:String>
-    <sys:String x:Key="LiveFolder.DropHint">Drag files here, then drop onto a destination below to move them</sys:String>
+    <sys:String x:Key="LiveFolder.Recent">Recently modified</sys:String>
+    <sys:String x:Key="LiveFolder.Empty">No visible items</sys:String>
+    <sys:String x:Key="LiveFolder.DropHint">Drop on a folder to move</sys:String>
     <sys:String x:Key="LiveFolder.ThisFolder">This folder</sys:String>
-    <sys:String x:Key="LiveFolder.InfoFormat" xml:space="preserve">Created: {0}&#10;Modified: {1}&#10;Contents: {2} files · {3} folders&#10;Size: {4}</sys:String>
-    <sys:String x:Key="LiveFolder.InfoPartial"> (partial)</sys:String>
+    <sys:String x:Key="LiveFolder.InfoPartial">Partial</sys:String>
+    <sys:String x:Key="LiveFolder.Unavailable">Unavailable</sys:String>
+    <sys:String x:Key="LiveFolder.Folders">{0} folders</sys:String>
+    <sys:String x:Key="LiveFolder.Files">{0} files</sys:String>
+    <sys:String x:Key="LiveFolder.Folder">{0} folder</sys:String>
+    <sys:String x:Key="LiveFolder.File">{0} file</sys:String>
+    <sys:String x:Key="LiveFolder.Here">This level · {0}</sys:String>
+    <sys:String x:Key="LiveFolder.SampleRecent">Recently modified in sample</sys:String>
     <sys:String x:Key="LiveFolder.MoveResult">Moved {0} file(s); {1} failed</sys:String>
     <sys:String x:Key="Home.BrandSubtitle">A desktop of your own.</sys:String>
     <sys:String x:Key="Home.Nav">Home</sys:String>

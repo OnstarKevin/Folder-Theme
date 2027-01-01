@@ -13,8 +13,8 @@ public sealed class ReleaseConfigurationTests
     {
         var version = FileVersionInfo.GetVersionInfo(typeof(FolderThemeStudio.App.App).Assembly.Location);
 
-        Assert.StartsWith("1.0.0", version.ProductVersion);
-        Assert.Equal("1.0.0.0", version.FileVersion);
+        Assert.StartsWith("1.0.1", version.ProductVersion);
+        Assert.Equal("1.0.1.0", version.FileVersion);
     }
 
     [Fact]
@@ -24,13 +24,13 @@ public sealed class ReleaseConfigurationTests
         var script = File.ReadAllText(Path.Combine(root, "build", "Package-Release.ps1"));
         var sourceArchiveScript = File.ReadAllText(Path.Combine(root, "build", "New-SourceArchive.ps1"));
 
-        Assert.Contains("v1.0.0", script);
+        Assert.Contains("v1.0.1", script);
         Assert.Contains("desktop.ini", sourceArchiveScript, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("node_modules", sourceArchiveScript, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(".hyperframes", sourceArchiveScript, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("renders", sourceArchiveScript, StringComparison.OrdinalIgnoreCase);
         var installer = File.ReadAllText(Path.Combine(root, "build", "FolderThemeStudio.iss"));
-        Assert.Contains("1.0.0.0", installer);
+        Assert.Contains("1.0.1.0", installer);
         Assert.Contains("RegDeleteValue", installer);
         Assert.Contains("FolderThemeStudio", installer);
     }
@@ -50,6 +50,9 @@ public sealed class ReleaseConfigurationTests
             var sourceFile = Path.Combine(sourceRoot, "legacy-timestamp.txt");
             File.WriteAllText(sourceFile, "archive me");
             File.SetLastWriteTimeUtc(sourceFile, new DateTime(1970, 1, 1, 0, 0, 1, DateTimeKind.Utc));
+            File.WriteAllText(Path.Combine(sourceRoot, ".git"), "worktree pointer");
+            var website = Directory.CreateDirectory(Path.Combine(sourceRoot, "website"));
+            File.WriteAllText(Path.Combine(website.FullName, "index.html"), "exclude me");
             var priorRelease = Directory.CreateDirectory(Path.Combine(sourceRoot, "GitHub-Upload-v0.1.0-beta.9"));
             File.WriteAllText(Path.Combine(priorRelease.FullName, "old-installer.exe"), "exclude me");
 

@@ -160,7 +160,7 @@ public sealed class FolderHoverMonitor : IFolderHoverMonitorService
         var decision = new FolderHoverDecision();
         ExplorerHoverTarget? cachedTarget = null;
         ExplorerHoverTarget? displayed = null;
-        FolderCategoryEntry? displayedEntry = null;
+        FolderCategoryEntry? displayedEntry = null, fallbackEntry = null;
         DateTimeOffset lastOnFolder = default;
 
         try
@@ -234,10 +234,13 @@ public sealed class FolderHoverMonitor : IFolderHoverMonitorService
                 }
 
                 lastOnFolder = now;
-                var visibleEntry = currentEntries.TryGetValue(visibleTarget.FolderPath, out var category)
-                    ? category
-                    : new FolderCategoryEntry(visibleTarget.FolderPath,
-                        Path.GetFileName(visibleTarget.FolderPath), string.Empty, "#2868D7");
+                if (!currentEntries.TryGetValue(visibleTarget.FolderPath, out var visibleEntry))
+                {
+                    if (!StringComparer.OrdinalIgnoreCase.Equals(fallbackEntry?.FolderPath, visibleTarget.FolderPath))
+                        fallbackEntry = new FolderCategoryEntry(visibleTarget.FolderPath,
+                            Path.GetFileName(visibleTarget.FolderPath), string.Empty, "#2868D7");
+                    visibleEntry = fallbackEntry!;
+                }
                 if (!string.Equals(displayed?.FolderPath, visibleTarget.FolderPath, StringComparison.OrdinalIgnoreCase) ||
                     !Equals(displayedEntry, visibleEntry))
                 {

@@ -13,12 +13,29 @@ namespace FolderThemeStudio.Core.Tests.Application;
 public sealed class ScrollRoutingTests
 {
     [Theory]
-    [InlineData(-120, 3, 240, 96)]
-    [InlineData(-15, 3, 240, 12)]
+    [InlineData(-120, 3, 240, 48)]
+    [InlineData(-15, 3, 240, 6)]
+    [InlineData(-1, 3, 240, .4)]
+    [InlineData(-1200, 3, 240, 48)]
+    [InlineData(-120, 100, 240, 64)]
+    [InlineData(-120, 3, 90, 30)]
     [InlineData(-120, 0, 240, 0)]
     [InlineData(120, -1, 240, -216)]
     public void WheelDistancePreservesPrecisionAndWindowsPreferences(int delta, int lines, double viewport, double expected)
         => Assert.Equal(expected, SmoothScroll.WheelDistance(delta, lines, viewport));
+
+    [Fact]
+    public void BurstsHaveBoundedTravelAndReversalsDropAllMomentum()
+    {
+        double target = 200;
+        for (int i = 0; i < 100; i++)
+            target = MainWindowWheelPolicy.NextOffset(200, target, 48, 48, 5000);
+        Assert.Equal(272, target);
+        Assert.Equal(194, MainWindowWheelPolicy.NextOffset(200, target, -6, 48, 5000));
+        Assert.Equal(0, MainWindowWheelPolicy.NextOffset(2, 0, -48, 48, 5000));
+        Assert.Equal(5000, MainWindowWheelPolicy.NextOffset(4999, 4999, 48, 48, 5000));
+        Assert.Equal(216, MainWindowWheelPolicy.NextOffset(0, 216, 216, 216, 5000, pageMode: true));
+    }
 
     [Fact]
     public void NestedViewportKeepsItsScrollUntilAnEdgeThenHandsOffToPage()
@@ -39,6 +56,31 @@ public sealed class ScrollRoutingTests
             Assert.Same(outer, SmoothScroll.ResolveTarget(inner, outer, 120));
             outer.ScrollToTop(); outer.UpdateLayout();
             Assert.Null(SmoothScroll.ResolveTarget(inner, outer, 120));
+        });
+    }
+
+    [Fact]
+    public void MultiLineEditorKeepsWheelUntilItActuallyReachesBottom()
+    {
+        WpfTestHost.Invoke(() =>
+        {
+            var editor = new TextBox { Height = 80, AcceptsReturn = true,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Text = string.Join(Environment.NewLine, Enumerable.Repeat("line", 50)) };
+            var content = new StackPanel();
+            content.Children.Add(editor);
+            content.Children.Add(new Border { Height = 1200 });
+            var page = new ScrollViewer { Content = content };
+            page.Measure(new Size(420, 240));
+            page.Arrange(new Rect(0, 0, 420, 240));
+            page.UpdateLayout();
+            var inner = FindScrollViewer(editor)!;
+            Assert.True(inner.ScrollableHeight > 0);
+            Assert.Same(inner, SmoothScroll.ResolveTarget(inner, page, -120));
+            inner.ScrollToBottom();
+            page.UpdateLayout();
+            Assert.Same(page, SmoothScroll.ResolveTarget(inner, page, -120));
+            Assert.Same(inner, SmoothScroll.ResolveTarget(inner, page, 120));
         });
     }
 

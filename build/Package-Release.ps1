@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$')]
-    [string]$Version = 'v1.0.0',
+    [string]$Version = 'v1.0.1',
     [string]$DotNetPath = 'dotnet',
     [Parameter(Mandatory)]
     [string]$InnoCompilerPath,

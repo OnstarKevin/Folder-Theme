@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
+using System.Diagnostics;
 using System.Windows.Media.Media3D;
 using TextBox = System.Windows.Controls.TextBox;
 
@@ -11,7 +11,7 @@ namespace FolderThemeStudio.App.Controls;
 /// <summary>
 /// Routes wheel input to the nearest viewport that can move in that direction.
 /// TextBox templates contain ScrollViewers too; their presence alone must never
-/// block the surrounding page. Pixel viewports use short, accumulated easing;
+/// block the surrounding page. Pixel viewports use bounded easing;
 /// item-based lists keep their native item scrolling. No idle timer is used.
 /// </summary>
 public static class SmoothScroll
@@ -56,14 +56,16 @@ public static class SmoothScroll
         if (target is null) return;
         // A ListBox may measure offsets in items instead of pixels. Keep WPF's
         // native wheel handler, while still allowing edge hand-off to its page.
-        if (target.CanContentScroll) return;
+        for (var parent = Parent(target); parent is not null; parent = Parent(parent))
+            if (parent is ScrollViewer ancestor) Cancel(ancestor);
+        if (target.CanContentScroll && target.TemplatedParent is not System.Windows.Controls.Primitives.TextBoxBase) return;
         var distance = WheelDistance(e.Delta, lines, target.ViewportHeight);
-        State(target).MoveBy(distance);
+        State(target).MoveBy(distance, MainWindowWheelPolicy.Step(lines, target.ViewportHeight), lines < 0);
         e.Handled = true;
     }
 
     public static double WheelDistance(int delta, int lines, double viewportHeight) =>
-        -(double)delta / 120 * (lines < 0 ? Math.Max(1, viewportHeight * .9) : Math.Max(0, lines) * 32);
+        Math.Clamp(-(double)delta / 120, -1, 1) * MainWindowWheelPolicy.Step(lines, viewportHeight);
 
     public static ScrollViewer? ResolveTarget(DependencyObject? source, ScrollViewer boundary, int delta)
     {
@@ -71,10 +73,18 @@ public static class SmoothScroll
         {
             if (element is ScrollViewer viewer && !SingleLineEditor(viewer))
             {
-                var offset = viewer.GetValue(StateProperty) is OffsetState { IsAnimating: true } state
-                    ? state.Target : viewer.VerticalOffset;
-                if (viewer.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled &&
-                    (delta < 0 ? offset < viewer.ScrollableHeight - .5 : offset > .5)) return viewer;
+                // A queued destination at the edge is not the visible edge.
+                // Reverse input also cancels an inner move before its first frame.
+                if (viewer.VerticalScrollBarVisibility != ScrollBarVisibility.Disabled)
+                {
+                    if (delta < 0 ? viewer.VerticalOffset < viewer.ScrollableHeight - .5 : viewer.VerticalOffset > .5)
+                        return viewer;
+                    if (viewer.GetValue(StateProperty) is OffsetState { IsAnimating: true } moving)
+                    {
+                        moving.Stop();
+                        return viewer;
+                    }
+                }
             }
             if (ReferenceEquals(element, boundary)) break;
         }
@@ -121,56 +131,65 @@ public static class SmoothScroll
             Cancel((ScrollViewer)sender);
     }
 
-    private sealed class OffsetState(ScrollViewer viewer) : Animatable
+    // At most one active rendering callback per moving viewport, independent
+    // of wheel event frequency. No animation clocks or idle timers.
+    private sealed class OffsetState(ScrollViewer viewer)
     {
-        private static readonly DependencyProperty OffsetProperty = DependencyProperty.Register(
-            "Offset", typeof(double), typeof(OffsetState), new PropertyMetadata(0d,
-                (value, args) => ((OffsetState)value).Scroll((double)args.NewValue)));
-        private int generation, direction;
+        private long lastFrame, lastInput;
+        private double target, position;
         public bool IsAnimating { get; private set; }
-        public double Target { get; private set; }
-        protected override Freezable CreateInstanceCore() => new OffsetState(viewer);
-        private void Scroll(double value) => viewer.ScrollToVerticalOffset(value);
+
         public void Stop()
         {
-            generation++;
-            Target = viewer.VerticalOffset;
-            SetCurrentValue(OffsetProperty, Target);
-            BeginAnimation(OffsetProperty, null);
+            if (!IsAnimating) return;
+            CompositionTarget.Rendering -= Render;
+            viewer.Unloaded -= OnUnload;
             IsAnimating = false;
-            direction = 0;
         }
-        public void MoveBy(double distance)
+
+        public void MoveBy(double distance, double step, bool pageMode)
         {
             var actual = viewer.VerticalOffset;
-            var nextDirection = Math.Sign(distance);
-            var basis = IsAnimating && nextDirection == direction ? Target : actual;
-            var next = Math.Clamp(basis + distance, 0, viewer.ScrollableHeight);
-            if (!SystemParameters.ClientAreaAnimation)
+            target = MainWindowWheelPolicy.NextOffset(actual, IsAnimating ? target : actual,
+                distance, step, viewer.ScrollableHeight, pageMode);
+            if (target == actual || !SystemParameters.ClientAreaAnimation || !viewer.IsVisible)
             {
                 Stop();
-                viewer.ScrollToVerticalOffset(next);
+                viewer.ScrollToVerticalOffset(target);
                 return;
             }
-            var request = ++generation;
-            direction = nextDirection;
-            Target = next;
-            IsAnimating = true;
-            // Apply a small leading step immediately, then ease the remainder.
-            // Rapid notches accumulate without restarting from the prior target.
-            var start = actual + (next - actual) * .2;
-            Scroll(start);
-            SetCurrentValue(OffsetProperty, start);
-            var animation = new DoubleAnimation(start, next, TimeSpan.FromMilliseconds(105))
-            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
-            animation.Completed += (_, _) =>
+            lastInput = Stopwatch.GetTimestamp();
+            // Retain sub-pixel progress for precision wheels, but reverse from
+            // the visible offset even when WPF has a layout update pending.
+            if (IsAnimating)
             {
-                if (request != generation) return;
-                SetCurrentValue(OffsetProperty, next);
-                BeginAnimation(OffsetProperty, null);
-                IsAnimating = false;
-            };
-            BeginAnimation(OffsetProperty, animation, HandoffBehavior.SnapshotAndReplace);
+                if ((target - actual) * (position - actual) < 0) position = actual;
+                return;
+            }
+            position = actual;
+            IsAnimating = true;
+            lastFrame = lastInput;
+            // A template-owned editor may have no implicit ScrollViewer style.
+            viewer.Unloaded += OnUnload;
+            CompositionTarget.Rendering += Render;
+        }
+
+        private void OnUnload(object sender, RoutedEventArgs e) => Stop();
+
+        private void Render(object? sender, EventArgs e)
+        {
+            if (!viewer.IsVisible) { Stop(); return; }
+            var now = Stopwatch.GetTimestamp();
+            var elapsed = Stopwatch.GetElapsedTime(lastFrame, now).TotalMilliseconds;
+            lastFrame = now;
+            // Integrate elapsed time so 60 and 144 Hz displays settle similarly.
+            position += (target - position) * (1 - Math.Exp(-elapsed / 32));
+            if (Math.Abs(target - position) < .4 || Stopwatch.GetElapsedTime(lastInput, now).TotalMilliseconds >= 128)
+            {
+                position = target;
+                Stop();
+            }
+            viewer.ScrollToVerticalOffset(position);
         }
     }
 }

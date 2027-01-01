@@ -14,6 +14,7 @@ public sealed class ExplorerInfoTipSuppressorTests
         var platform = new TestPlatform();
         using var suppressor = new ExplorerInfoTipSuppressor(platform);
         suppressor.SetTarget(Target);
+        suppressor.SetTarget(Target); // polling the same folder must not rescan existing tips
         Assert.Equal([new nint(7)], platform.Dismissed);
         platform.OnShown!(new nint(8)); // unrelated tooltip in another window
         Assert.Single(platform.Dismissed);

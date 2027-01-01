@@ -23,11 +23,23 @@ public sealed class FolderCoverCacheTests
             Assert.False(first.CacheHit);
             Assert.True((await cache.LoadAsync(folder)).CacheHit);
             Assert.Single(Directory.EnumerateFileSystemEntries(folder));
-            var cacheFolder = Assert.Single(Directory.EnumerateDirectories(cacheRoot));
+            var cacheFolder = Assert.Single(Directory.EnumerateDirectories(cacheRoot),
+                d => File.Exists(Path.Combine(d, "meta.json")));
+            var template = Path.GetDirectoryName(Assert.Single(Directory.EnumerateFiles(cacheRoot,
+                "cover_192.png", SearchOption.AllDirectories)))!;
             using var meta = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(cacheFolder, "meta.json")));
             Assert.False(meta.RootElement.TryGetProperty("snapshot", out _));
-            Assert.Equal(4, Directory.EnumerateFiles(cacheFolder).Count());
-            await File.WriteAllTextAsync(Path.Combine(cacheFolder, "cover_192.png"), "invalid");
+            Assert.Single(Directory.EnumerateFiles(cacheFolder));
+            var sibling = Directory.CreateDirectory(Path.Combine(root, "OtherProject")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(sibling, "second.csproj"), "");
+            var png = Path.Combine(template, "cover_192.png");
+            File.SetLastWriteTimeUtc(png, DateTime.UtcNow.AddHours(-2));
+            var original = File.GetLastWriteTimeUtc(png);
+            Assert.Equal("project", (await cache.LoadAsync(sibling)).FolderType);
+            Assert.Equal(original, File.GetLastWriteTimeUtc(png));
+            Assert.Equal(3, Directory.EnumerateFiles(cacheRoot, "*.png", SearchOption.AllDirectories).Count());
+            Assert.Equal(2, Directory.EnumerateFiles(cacheRoot, "meta.json", SearchOption.AllDirectories).Count());
+            await File.WriteAllTextAsync(png, "invalid");
             Assert.False((await cache.LoadAsync(folder)).CacheHit);
             Assert.False((await cache.LoadAsync(folder, refresh: true)).CacheHit);
             File.Delete(Path.Combine(folder, "sample.csproj"));
@@ -45,9 +57,7 @@ public sealed class FolderCoverCacheTests
                     await File.WriteAllTextAsync(Path.Combine(sample.FullName, name), "");
                     var preview = await cache.LoadAsync(sample.FullName);
                     Assert.Equal(type, preview.FolderType);
-                    var entry = Directory.EnumerateFiles(cacheRoot, "meta.json", SearchOption.AllDirectories)
-                        .Single(path => JsonDocument.Parse(File.ReadAllText(path)).RootElement.GetProperty("folder_path").GetString() == sample.FullName);
-                    File.Copy(Path.Combine(Path.GetDirectoryName(entry)!, "cover_384.png"), Path.Combine(mediaDirectory, type + ".png"), true);
+                    File.Copy(Path.Combine(Path.GetDirectoryName(template)!, type, "cover_384.png"), Path.Combine(mediaDirectory, type + ".png"), true);
                 }
             }
             using var canceled = new CancellationTokenSource();

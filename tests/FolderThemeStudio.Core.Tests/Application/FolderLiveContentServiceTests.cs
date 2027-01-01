@@ -8,7 +8,7 @@ namespace FolderThemeStudio.Core.Tests.Application;
 public sealed class FolderLiveContentServiceTests
 {
     [Fact]
-    public void Info_IncludesDatesDirectCountsAndNestedSize()
+    public void Info_CountsDirectVisibleFilesOnlyAndNeverDescends()
     {
         using var temp = new TemporaryDirectory();
         File.WriteAllBytes(Path.Combine(temp.Path, "root.bin"), new byte[20]);
@@ -17,11 +17,8 @@ public sealed class FolderLiveContentServiceTests
         var info = Assert.IsType<FolderInfoSummary>(new FolderLiveContentService().Read(temp.Path).Info);
         Assert.Equal(1, info.FileCount);
         Assert.Equal(1, info.FolderCount);
-        Assert.Equal(50, info.SizeBytes);
-        Assert.False(info.SizePartial);
+        Assert.Equal(20, info.SizeBytes);
         Assert.False(info.ContentsPartial);
-        Assert.Equal(Directory.GetCreationTimeUtc(temp.Path), info.CreatedUtc);
-        Assert.Equal(Directory.GetLastWriteTimeUtc(temp.Path), info.ModifiedUtc);
     }
 
     [Fact]
@@ -29,21 +26,19 @@ public sealed class FolderLiveContentServiceTests
     {
         using var temp = new TemporaryDirectory();
         for (var i = 0; i < 5; i++) File.WriteAllBytes(Path.Combine(temp.Path, $"{i}.bin"), new byte[10]);
-        var info = Assert.IsType<FolderInfoSummary>(new FolderInfoSummaryService(maxEntries: 2, timeBudget: TimeSpan.FromSeconds(10)).Read(temp.Path));
+        var info = Assert.IsType<FolderInfoSummary>(new FolderLiveContentService(maxEntries: 2, timeBudget: TimeSpan.FromSeconds(10)).Read(temp.Path).Info);
         Assert.Equal(20, info.SizeBytes);
         Assert.Equal(2, info.FileCount);
-        Assert.True(info.SizePartial);
         Assert.True(info.ContentsPartial);
-        Assert.Null(new FolderInfoSummaryService().Read(Path.Combine(temp.Path, "missing")));
+        Assert.Null(new FolderLiveContentService().Read(Path.Combine(temp.Path, "missing")).Info);
     }
 
     [Fact]
     public void Info_LabelsEmptyFolderAsExactlyZeroBytes()
     {
         using var temp = new TemporaryDirectory();
-        var info = Assert.IsType<FolderInfoSummary>(new FolderInfoSummaryService().Read(temp.Path));
+        var info = Assert.IsType<FolderInfoSummary>(new FolderLiveContentService().Read(temp.Path).Info);
         Assert.Equal("0 B", FolderInfoSummary.FormatSize(info.SizeBytes));
-        Assert.False(info.SizePartial);
     }
 
     [Fact]
@@ -76,6 +71,30 @@ public sealed class FolderLiveContentServiceTests
         var content = new FolderLiveContentService().Read(temp.Path);
 
         Assert.Empty(content.RecentFiles);
+        Assert.Equal(0, content.Info!.FileCount);
+        Assert.Equal(0, content.Info.SizeBytes);
+    }
+
+    [Fact]
+    public void Read_EnforcesLimitsEvenWithUnsortedFilesAndNoDrag()
+    {
+        using var temp = new TemporaryDirectory();
+        foreach (var i in new[] {5, 2, 7, 6, 1, 0, 9, 4, 3, 8})
+        {
+            var path = Path.Combine(temp.Path, $"{i}.txt");
+            File.WriteAllText(path, "x");
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-i));
+            Directory.CreateDirectory(Path.Combine(temp.Path, $"d{i}"));
+        }
+        var service = new FolderLiveContentService(timeBudget: TimeSpan.FromSeconds(5));
+        var content = service.Read(temp.Path, includeTargets: false);
+        Assert.Empty(content.DropTargets);
+        Assert.Equal(["0.txt", "1.txt", "2.txt"], content.RecentFiles.Select(f => f.Name));
+        Assert.Equal(new FolderInfoSummary(10, 10, 10, false), content.Info);
+        Assert.Equal(Enumerable.Range(0, 8).Select(i => $"d{i}"),
+            service.Read(temp.Path).DropTargets.Skip(1).Select(t => t.Name));
+        Assert.True(new FolderLiveContentService(timeBudget: TimeSpan.Zero).Read(temp.Path).Info!.ContentsPartial);
+        Assert.Throws<OperationCanceledException>(() => service.Read(temp.Path, new CancellationToken(true)));
     }
 
     [Fact]

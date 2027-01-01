@@ -1,8 +1,10 @@
 # Folder Theme Studio User Guide
 
-## 1.0.0 quick start
+## 1.0.1 quick start
 
-Install `FolderThemeStudio-v1.0.0-setup.exe`, then choose a feature card on Home. Select or import a folder icon in Icon Design and review the preview before applying it. In Smart Cover on the same page, choose a local folder to generate a cached cover. Select Refresh Cover to rebuild it.
+Install `FolderThemeStudio-v1.0.1-setup.exe`, then choose a feature card on Home. Select or import a folder icon in Icon Design and review the preview before applying it. In Smart Cover on the same page, choose a local folder to generate a cached cover. Select Refresh Cover to rebuild it.
+
+Folder cards count visible regular items at the current level. Sizes exclude all nested files. Large folders may show a partial sample. The card lists up to three recently modified files. Move destinations appear during file drags. Folders of the same type share three cached cover sizes.
 
 Home also links to folder notes, automatic styling, recovery, and Desktop Island. Scrolling inside an editor continues in the page when it reaches an edge. Plugins still use Island Plugin API v1. Version-specific sections below are historical.
 

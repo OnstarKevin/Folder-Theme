@@ -28,7 +28,7 @@
         <Border Grid.RowSpan="2" x:Name="WorkspaceReadabilityVeil" Background="#D9F7F8FA" IsHitTestVisible="False"/>
         <Border Grid.Row="0" Background="#F3FFFFFF" BorderBrush="#16000000" BorderThickness="0,0,0,1" Padding="22,10">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="1.0.0" Foreground="#98989D" FontSize="10" VerticalAlignment="Center" Margin="20,0,0,0"/>
+                <TextBlock DockPanel.Dock="Right" Text="1.0.1" Foreground="#98989D" FontSize="10" VerticalAlignment="Center" Margin="20,0,0,0"/>
                 <Button x:Name="HomeNavButton" Click="Home_Click" Background="Transparent" HorizontalAlignment="Left" Margin="0" Padding="6" automation:AutomationProperties.Name="{DynamicResource Home.Nav}">
                     <StackPanel Orientation="Horizontal"><Image Width="28" Height="28" Source="Assets/FolderThemeStudio.png"/>
                         <TextBlock Text="Folder Studio" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,20,0"/>

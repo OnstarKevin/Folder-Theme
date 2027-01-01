@@ -25,17 +25,29 @@ if (Test-Path -LiteralPath $destinationFullPath) {
 }
 
 New-Item -ItemType Directory -Path $sourceStagingFullPath | Out-Null
-foreach ($file in Get-ChildItem -LiteralPath $repositoryRootPath -File -Recurse -Force) {
+# Only stage the desktop app sources. Do not walk past releases, video
+# projects, website downloads or generated build trees just to skip them.
+function Get-SourceFiles([string]$Directory) {
+    foreach ($item in Get-ChildItem -LiteralPath $Directory -Force) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+        # In a linked Git worktree .git is a hidden file, not a folder.
+        if ($excludedSegments -contains $item.Name -or $item.Name -like 'GitHub-Upload-v*') { continue }
+        if ($item.PSIsContainer) {
+            if ($Directory -eq $repositoryRootPath -and $item.Name -notin @('src','tests','build','docs','assets','licenses','plugins-sdk')) { continue }
+            Get-SourceFiles $item.FullName
+        }
+        elseif ($item.Extension -ne '.log' -and ($Directory -ne $repositoryRootPath -or
+            $item.Name -in @('.gitignore','LICENSE','NuGet.Config') -or $item.Extension -in @('.sln','.md','.txt'))) { $item }
+    }
+}
+
+foreach ($file in Get-SourceFiles $repositoryRootPath) {
     if ($file.Name.Equals('desktop.ini', [StringComparison]::OrdinalIgnoreCase)) { continue }
     if (-not $file.FullName.StartsWith($repositoryPrefix, [StringComparison]::OrdinalIgnoreCase)) {
         throw "Source file resolved outside repository root: $($file.FullName)"
     }
 
     $relative = $file.FullName.Substring($repositoryPrefix.Length)
-    $segments = $relative -split '[\\/]'
-    if (@($segments | Where-Object { $excludedSegments -contains $_ -or $_ -like 'GitHub-Upload-v*' }).Count -ne 0) { continue }
-    if ($segments.Length -gt 1 -and $segments[0] -eq 'promo-film' -and $segments[1] -eq 'out') { continue }
-
     $destination = Join-Path $sourceStagingFullPath $relative
     $destinationDirectory = Split-Path -Parent $destination
     if (-not (Test-Path -LiteralPath $destinationDirectory)) {
@@ -43,7 +55,7 @@ foreach ($file in Get-ChildItem -LiteralPath $repositoryRootPath -File -Recurse 
     }
     Copy-Item -LiteralPath $file.FullName -Destination $destination
 
-    $copiedFile = Get-Item -LiteralPath $destination
+    $copiedFile = Get-Item -LiteralPath $destination -Force
     if ($copiedFile.LastWriteTimeUtc -lt $minimumZipTimestamp) {
         $copiedFile.LastWriteTimeUtc = $minimumZipTimestamp
     }

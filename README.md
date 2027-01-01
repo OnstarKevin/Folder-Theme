@@ -1,13 +1,13 @@
 # 文件夹主题工坊 / Folder Theme Studio
 
-当前正式版 **1.0.0**。从图标设计页预览、应用图标和生成本地智能封面。详见 [正式版说明](docs/releases/v1.0.0.md)。
+当前正式版 **1.0.1**。从图标设计页预览、应用图标和生成本地智能封面。详见 [正式版说明](docs/releases/v1.0.1.md)。
 
 <p align="center">
   <img src="assets/brand/raster/folder-theme-studio-256.png" width="160" alt="Folder Theme Studio logo">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v1.0.0-1769e0" alt="Version v1.0.0">
+  <img src="https://img.shields.io/badge/version-v1.0.1-1769e0" alt="Version v1.0.1">
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078d4" alt="Windows 10/11 x64">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-5c6bc0" alt="Apache-2.0 license"></a>
 </p>
@@ -80,7 +80,7 @@ Folder Theme Studio 是一款面向 Windows 10/11 x64 的开源文件夹图标�
 
 - 新增内置桌面灵动岛，显示时间、性能、可选剪贴板、系统媒体信息及本地 LRC 同步歌词；支持拖动、透明度滚轮和模块设置。
 - [灵动岛运行、开发与通知授权说明](docs/DYNAMIC-ISLAND.zh-CN.md)，包含完整源码清单。
-- 创建时间、修改时间、内容数量与大小摘要合并到文件夹便签；识别目标后临时收起对应的 Windows 信息提示。
+- 文件夹便签加粗显示本层文件数、子文件夹数和本层文件大小，列出最近修改的三份文件。识别目标后临时收起对应的 Windows 信息提示。
 - 不修改系统全局提示设置；大目录和不可读内容明确标注部分统计。
 - 新首页整合图标设计、活文件夹、自动样式和备份恢复入口。
 - 内置 12 组苹果风格配色，新增更柔和的文件夹造型与柔光材质。

@@ -179,12 +179,18 @@
     <sys:String x:Key="Desktop.Projects">项目</sys:String>
     <sys:String x:Key="Desktop.Photos">照片</sys:String>
     <sys:String x:Key="Desktop.Notes">笔记</sys:String>
-    <sys:String x:Key="LiveFolder.Recent">最近文件</sys:String>
-    <sys:String x:Key="LiveFolder.Empty">这里还没有普通文件</sys:String>
-    <sys:String x:Key="LiveFolder.DropHint">拖入文件后，选择下方目标文件夹进行移动</sys:String>
+    <sys:String x:Key="LiveFolder.Recent">最近修改</sys:String>
+    <sys:String x:Key="LiveFolder.Empty">暂无可见内容</sys:String>
+    <sys:String x:Key="LiveFolder.DropHint">拖到目标文件夹即可移动</sys:String>
     <sys:String x:Key="LiveFolder.ThisFolder">此文件夹</sys:String>
-    <sys:String x:Key="LiveFolder.InfoFormat" xml:space="preserve">创建：{0}&#10;修改：{1}&#10;内容：{2} 个文件 · {3} 个文件夹&#10;大小：{4}</sys:String>
-    <sys:String x:Key="LiveFolder.InfoPartial">（部分统计）</sys:String>
+    <sys:String x:Key="LiveFolder.InfoPartial">部分统计</sys:String>
+    <sys:String x:Key="LiveFolder.Unavailable">暂时无法读取</sys:String>
+    <sys:String x:Key="LiveFolder.Folders">{0} 个文件夹</sys:String>
+    <sys:String x:Key="LiveFolder.Files">{0} 个文件</sys:String>
+    <sys:String x:Key="LiveFolder.Folder">{0} 个文件夹</sys:String>
+    <sys:String x:Key="LiveFolder.File">{0} 个文件</sys:String>
+    <sys:String x:Key="LiveFolder.Here">本层 {0}</sys:String>
+    <sys:String x:Key="LiveFolder.SampleRecent">最近修改（已统计部分）</sys:String>
     <sys:String x:Key="LiveFolder.MoveResult">已移动 {0} 个文件，失败 {1} 个</sys:String>
     <sys:String x:Key="Home.BrandSubtitle">桌面，自成一格。</sys:String>
     <sys:String x:Key="Home.Nav">首页</sys:String>

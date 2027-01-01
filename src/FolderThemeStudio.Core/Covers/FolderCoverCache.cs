@@ -14,7 +14,7 @@ public sealed record CoverPreview(BitmapSource Image, string FolderType, bool Ca
 
 public sealed class FolderCoverCache(string? cacheDirectory = null)
 {
-    private const int FormatVersion = 2;
+    private const int FormatVersion = 3;
     private const int SampleLimit = 512;
     private static readonly int[] Sizes = [96, 192, 384];
     private static readonly SemaphoreSlim Jobs = new(1);
@@ -53,20 +53,27 @@ public sealed class FolderCoverCache(string? cacheDirectory = null)
                     var meta = JsonSerializer.Deserialize<Metadata>(await File.ReadAllTextAsync(metaFile, token), Json);
                     if (meta is { Version: FormatVersion } && meta.FolderHash == hash && meta.FolderStamp == stamp &&
                         string.Equals(meta.FolderPath, folder, StringComparison.OrdinalIgnoreCase) &&
-                        Sizes.All(size => HasCoverHeader(CoverFile(directory, size), size)))
-                        return new CoverPreview(Decode(CoverFile(directory, 192)), meta.FolderType, true);
+                        meta.FolderType is "project" or "downloads" or "image" or "media" or "documents" or "generic")
+                    {
+                        // Only known types may be used as directory names. A damaged
+                        // shared bitmap doesn't invalidate the folder classification.
+                        var hit = ReadTemplate(meta.FolderType);
+                        if (hit is not null) return new CoverPreview(hit, meta.FolderType, true);
+                        return new CoverPreview(await BuildTemplateAsync(meta.FolderType, token), meta.FolderType, false);
+                    }
                 }
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or
-                                         NotSupportedException or FileFormatException) { /* Rebuild a damaged cache. */ }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+            { /* Reclassify after damaged metadata. */ }
         }
 
         var type = Classify(folder, token);
         token.ThrowIfCancellationRequested();
+        // The six drawings depend solely on type and renderer version. Store
+        // three PNGs per type, not three per visited folder.
+        var image = (refresh ? null : ReadTemplate(type)) ?? await BuildTemplateAsync(type, token);
+        token.ThrowIfCancellationRequested();
         Directory.CreateDirectory(directory);
-        // A canceled render leaves no valid commit marker. The next request rebuilds the set.
-        File.Delete(metaFile);
-        await RenderAsync(directory, type, token);
         var metadata = new Metadata(folder, hash, type, type, DateTimeOffset.UtcNow, FormatVersion,
             Hash(stamp.Ticks + ":" + type), stamp);
         var temporary = metaFile + ".tmp";
@@ -77,7 +84,35 @@ public sealed class FolderCoverCache(string? cacheDirectory = null)
             File.Move(temporary, metaFile, overwrite: true);
         }
         finally { File.Delete(temporary); }
-        return new CoverPreview(Decode(CoverFile(directory, 192)), type, false);
+        return new CoverPreview(image, type, false);
+    }
+
+    private string TemplateDirectory(string type) => Path.Combine(root, $"templates-v{FormatVersion}", type);
+
+    private BitmapSource? ReadTemplate(string type)
+    {
+        var directory = TemplateDirectory(type);
+        try
+        {
+            if (!Directory.Exists(directory)) return null;
+            foreach (var size in Sizes)
+                if (!HasCoverHeader(CoverFile(directory, size), size)) return null;
+            return Decode(CoverFile(directory, 192));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException
+                                      or FileFormatException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private async Task<BitmapSource> BuildTemplateAsync(string type, CancellationToken token)
+    {
+        var directory = TemplateDirectory(type);
+        Directory.CreateDirectory(directory);
+        await RenderAsync(directory, type, token);
+        token.ThrowIfCancellationRequested();
+        return Decode(CoverFile(directory, 192));
     }
 
     private static void ValidateLocalFolder(string folder)

@@ -1,39 +1,101 @@
+using System.Diagnostics;
 using System.IO;
+using System.IO.Enumeration;
 
 namespace FolderThemeStudio.App.Services;
 
-public sealed record RecentFolderFile(string Name, string Path, DateTime LastWriteTimeUtc);
+public sealed record RecentFolderFile(string Name, string Path, DateTime LastWriteTimeUtc)
+{
+    public string Modified
+    {
+        get
+        {
+            var local = LastWriteTimeUtc.ToLocalTime();
+            return local.ToString(local.Date == DateTime.Today ? "HH:mm" : "yyyy-MM-dd");
+        }
+    }
+}
 public sealed record FolderDropTarget(string Name, string Path);
 public sealed record FolderLiveContent(IReadOnlyList<RecentFolderFile> RecentFiles, IReadOnlyList<FolderDropTarget> DropTargets,
     FolderInfoSummary? Info = null);
 public sealed record FolderDropResult(int MovedCount, IReadOnlyList<string> Errors);
 
-public sealed class FolderLiveContentService
+public sealed class FolderLiveContentService(int maxEntries = 1024, TimeSpan? timeBudget = null)
 {
-    public FolderLiveContent Read(string folderPath)
+    private const int RecentLimit = 3, ChildLimit = 8;
+    private const FileAttributes Unavailable = FileAttributes.ReparsePoint | FileAttributes.Offline |
+        (FileAttributes)0x40000 | (FileAttributes)0x400000;
+
+    // One streaming pass. Read directory metadata only, retaining at most
+    // three files and eight children, even for a very large download folder.
+    public FolderLiveContent Read(string folderPath, CancellationToken token = default, bool includeTargets = true)
     {
-        var root = Path.GetFullPath(folderPath);
-        if (!Directory.Exists(root)) return new([], []);
+        token.ThrowIfCancellationRequested();
+        var timer = Stopwatch.StartNew();
+        var budget = timeBudget ?? TimeSpan.FromMilliseconds(100);
         try
         {
-            var directory = new DirectoryInfo(root);
-            var files = directory.EnumerateFiles()
-                .Where(file => (file.Attributes & (FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint)) == 0)
-                .OrderByDescending(file => file.LastWriteTimeUtc)
-                .Take(5)
-                .Select(file => new RecentFolderFile(file.Name, file.FullName, file.LastWriteTimeUtc))
-                .ToArray();
-            var children = directory.EnumerateDirectories()
-                .Where(child => (child.Attributes & (FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint)) == 0)
-                .OrderBy(child => child.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Take(8)
-                .Select(child => new FolderDropTarget(child.Name, child.FullName));
-            var targets = new[] { new FolderDropTarget("此文件夹", root) }.Concat(children).ToArray();
-            return new(files, targets, new FolderInfoSummaryService().Read(root));
+            var root = Path.GetFullPath(folderPath);
+            if (root.StartsWith(@"\\", StringComparison.Ordinal) ||
+                (File.GetAttributes(root) & (Unavailable | FileAttributes.Directory)) != FileAttributes.Directory)
+                return new([], []);
+            var recent = new List<RecentFolderFile>(RecentLimit + 1);
+            var targets = new List<FolderDropTarget>(includeTargets ? ChildLimit + 2 : 0);
+            if (includeTargets) targets.Add(new FolderDropTarget("此文件夹", root));
+            int files = 0, folders = 0, visited = 0;
+            long bytes = 0;
+            bool partial = false;
+            var comparer = StringComparer.CurrentCultureIgnoreCase;
+
+            // Count hidden entries towards the budget too. FileSystemEntry exposes
+            // the name as a span and the timestamps/length without extra stat calls.
+            bool Inspect(ref FileSystemEntry entry)
+            {
+                token.ThrowIfCancellationRequested();
+                if (++visited > maxEntries || timer.Elapsed >= budget) return false;
+                if ((entry.Attributes & (FileAttributes.Hidden | FileAttributes.System | Unavailable)) != 0)
+                    return true;
+                if (entry.IsDirectory)
+                {
+                    folders++;
+                    if (!includeTargets) return true;
+                    var name = entry.FileName.ToString();
+                    var i = targets.Count;
+                    while (i > 1 && comparer.Compare(name, targets[i - 1].Name) < 0) i--;
+                    if (i <= ChildLimit)
+                    {
+                        targets.Insert(i, new FolderDropTarget(name, entry.ToFullPath()));
+                        if (targets.Count > ChildLimit + 1) targets.RemoveAt(ChildLimit + 1);
+                    }
+                }
+                else
+                {
+                    files++;
+                    bytes += entry.Length;
+                    var date = entry.LastWriteTimeUtc.UtcDateTime;
+                    var i = recent.Count;
+                    while (i > 0 && date > recent[i - 1].LastWriteTimeUtc) i--;
+                    if (i < RecentLimit)
+                    {
+                        recent.Insert(i, new RecentFolderFile(entry.FileName.ToString(), entry.ToFullPath(), date));
+                        if (recent.Count > RecentLimit) recent.RemoveAt(RecentLimit);
+                    }
+                }
+                return true;
+            }
+
+            var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false };
+            foreach (var withinBudget in new FileSystemEnumerable<bool>(root, Inspect, options))
+            {
+                if (!withinBudget) { partial = true; break; }
+            }
+            token.ThrowIfCancellationRequested();
+            return new(recent, targets, new(files, folders, bytes, partial));
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException
+                                   or ArgumentException or NotSupportedException)
         {
-            return new([], [new FolderDropTarget("此文件夹", root)]);
+            return new([], []);
         }
     }
 }

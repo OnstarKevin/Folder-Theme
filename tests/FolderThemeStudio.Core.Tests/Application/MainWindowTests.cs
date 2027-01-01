@@ -73,11 +73,11 @@ public sealed class MainWindowTests
     }
 
     [Theory]
-    [InlineData(200, -120, 296)]
-    [InlineData(200, 120, 104)]
-    public void DiyWheel_TravelsTwiceThreeLinesOfSixteenPixels(double current, int delta, double expected)
+    [InlineData(200, -120, 248)]
+    [InlineData(200, 120, 152)]
+    public void DiyWheel_TravelsThreeLinesOfSixteenPixels(double current, int delta, double expected)
     {
-        Assert.Equal(expected, MainWindowWheelPolicy.NextOffset(current, delta, 3, 16));
+        Assert.Equal(expected, MainWindowWheelPolicy.NextOffset(current, current, FolderThemeStudio.App.Controls.SmoothScroll.WheelDistance(delta, 3, 400), 48, 800));
     }
     [Fact]
     public void ImmediateUseHint_ExplainsThatSavingIsOptionalInBothLanguages()
